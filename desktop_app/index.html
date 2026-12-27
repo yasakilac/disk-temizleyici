@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Disk Temizleyici</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f5f7;
+    --surface: #ffffff;
+    --surface-2: #f0f1f4;
+    --border: rgba(0, 0, 0, 0.09);
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --accent: #0071e3;
+    --accent-hover: #0077ed;
+    --danger: #d92d20;
+    --danger-bg: rgba(217, 45, 32, 0.1);
+    --success: #15803d;
+    --success-bg: rgba(21, 128, 61, 0.12);
+    --warn: #b45309;
+    --warn-bg: rgba(180, 83, 9, 0.12);
+    --shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161618;
+      --surface: #1f1f23;
+      --surface-2: #28282d;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f5f5f7;
+      --muted: #a1a1a6;
+      --accent: #0a84ff;
+      --accent-hover: #3395ff;
+      --danger: #ff453a;
+      --danger-bg: rgba(255, 69, 58, 0.16);
+      --success: #30d158;
+      --success-bg: rgba(48, 209, 88, 0.16);
+      --warn: #ffd60a;
+      --warn-bg: rgba(255, 214, 10, 0.15);
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 22px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0a84ff, #30d158);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 700;
+    font-size: 18px;
+    box-shadow: var(--shadow);
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+  }
+  .brand p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .disk-box {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--surface-2);
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    min-width: 310px;
+  }
+  .disk-meta {
+    flex: 1;
+  }
+  .disk-meta-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 5px;
+  }
+  .disk-bar {
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(128, 128, 128, 0.25);
+    overflow: hidden;
+  }
+  .disk-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #34c759);
+    transition: width 0.35s ease;
+  }
+  .disk-bar-fill.high {
+    background: linear-gradient(90deg, #ff9f0a, var(--danger));
+  }
+
+  .btn {
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: opacity 0.15s, background 0.15s, transform 0.08s;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn-secondary {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover:not(:disabled) { opacity: 0.85; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover:not(:disabled) { opacity: 0.9; }
+  .btn-sm { padding: 4px 9px; font-size: 11.5px; border-radius: 6px; }
+
+  .progress-wrap {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+  }
+  .progress-wrap.visible { display: flex; }
+  .progress-track {
+    flex: 1;
+    height: 6px;
+    background: rgba(128,128,128,0.22);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width 0.25s ease;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .tab {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--muted);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+  }
+  .tab:hover { background: var(--surface-2); color: var(--text); }
+  .tab.active {
+    background: var(--accent);
+    color: #fff;
+  }
+  .badge {
+    font-size: 11px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(128, 128, 128, 0.2);
+    font-weight: 600;
+  }
+  .tab.active .badge { background: rgba(255, 255, 255, 0.25); color: #fff; }
+
+  main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 22px 24px;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .toolbar-left, .toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .search-input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-size: 12.5px;
+    min-width: 220px;
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--accent); }
+
+  .pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .pill.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    box-shadow: var(--shadow);
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 10px 14px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .row:last-child { border-bottom: none; }
+  .row:hover { background: var(--surface-2); }
+  .row input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .row-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .row-title {
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .row-path {
+    font-size: 11.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .size-tag {
+    font-weight: 600;
+    font-size: 12.5px;
+    min-width: 78px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .tag {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+  .tag-keep { background: var(--success-bg); color: var(--success); }
+  .tag-dev { background: var(--warn-bg); color: var(--warn); }
+  .tag-danger { background: var(--danger-bg); color: var(--danger); }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .empty-state h3 { margin: 0 0 8px; color: var(--text); font-size: 17px; }
+
+  .drive-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .stat-label { font-size: 12px; color: var(--muted); }
+  .stat-val { font-size: 20px; font-weight: 700; margin-top: 4px; }
+  .stat-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  footer {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 12px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-shrink: 0;
+  }
+  .selection-summary {
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .selection-summary strong { color: var(--accent); font-size: 14.5px; }
+  .footer-actions { display: flex; gap: 10px; align-items: center; }
+
+  .toast {
+    position: fixed;
+    bottom: 74px;
+    right: 22px;
+    background: var(--text);
+    color: var(--bg);
+    padding: 10px 16px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top-row">
+    <div class="brand">
+      <div class="brand-icon">DT</div>
+      <div>
+        <h1>Disk Temizleyici</h1>
+        <p>Önbellekleri, tekrar eden dosyaları, videoları ve Downloads medyasını güvenle yönetin</p>
+      </div>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+      <div class="disk-box">
+        <div class="disk-meta">
+          <div class="disk-meta-top">
+            <span id="diskLabel">Disk durumu yükleniyor...</span>
+            <span id="diskPercent">--%</span>
+          </div>
+          <div class="disk-bar">
+            <div class="disk-bar-fill" id="diskFill" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="scanBtn" onclick="startScan()">Taramayı Başlat</button>
+    </div>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <span id="progressText">Hazırlanıyor...</span>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <span id="progressPct" style="font-weight:600; min-width:36px; text-align:right;">0%</span>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="caches" onclick="switchTab('caches')">Önbellekler <span class="badge" id="badge-caches">0</span></button>
+    <button class="tab" data-tab="duplicates" onclick="switchTab('duplicates')">Tekrar Edenler <span class="badge" id="badge-duplicates">0</span></button>
+    <button class="tab" data-tab="videos" onclick="switchTab('videos')">Videolar <span class="badge" id="badge-videos">0</span></button>
+    <button class="tab" data-tab="large_files" onclick="switchTab('large_files')">Büyük Dosyalar <span class="badge" id="badge-large_files">0</span></button>
+    <button class="tab" data-tab="downloads" onclick="switchTab('downloads')">Downloads → Drive <span class="badge" id="badge-downloads">0</span></button>
+    <button class="tab" data-tab="ram" onclick="switchTab('ram')">RAM <span class="badge" id="badge-ram">–</span></button>
+  </div>
+</header>
+
+<main id="mainContent">
+  <div class="empty-state">
+    <h3>Taramayı başlatmaya hazır</h3>
+    <p>Bilgisayarınızdaki önbellekleri, MD5 ile birebir aynı tekrar eden dosyaları, videoları ve büyük arşivleri görmek için <b>Taramayı Başlat</b> düğmesine tıklayın.</p>
+  </div>
+</main>
+
+<footer>
+  <div class="selection-summary" id="selectionSummary">
+    Seçili: <strong>0 öğe</strong> (0 B)
+  </div>
+  <div class="footer-actions">
+    <button class="btn btn-secondary" onclick="clearAllSelections()">Seçimi Temizle</button>
+    <button class="btn btn-primary" id="trashBtn" disabled onclick="deleteSelected('trash')">Çöp Sepetine Taşı</button>
+    <button class="btn btn-danger" id="permBtn" disabled onclick="deleteSelected('permanent')">Kalıcı Sil</button>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const APP_TOKEN = __INJECTED_APP_TOKEN__;
+let currentTab = "caches";
+let scanResults = null;
+let selectedPaths = new Set();
+let searchQuery = "";
+let videoMinMB = 10;
+let largeExtFilter = "all";
+let pollTimer = null;
+
+function fmtBytes(bytes) {
+  if (!bytes || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  let n = bytes;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  return `${n.toFixed(n >= 100 || i === 0 ? 0 : 1)} ${units[i]}`;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[ch]));
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 3200);
+}
+
+async function api(path, method = "GET", body = null) {
+  const opts = {
+    method,
+    headers: { "X-Auth-Token": APP_TOKEN }
+  };
+  if (body !== null) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, opts);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+function renderDisk(d) {
+  if (!d) return;
+  document.getElementById("diskLabel").textContent =
+    `Boş: ${fmtBytes(d.free)} / ${fmtBytes(d.total)}`;
+  document.getElementById("diskPercent").textContent = `%${d.percent} dolu`;
+  const fill = document.getElementById("diskFill");
+  fill.style.width = `${Math.min(100, d.percent)}%`;
+  fill.classList.toggle("high", d.percent >= 85);
+}
+
+async function refreshDisk() {
+  try {
+    const d = await api("/api/disk");
+    renderDisk(d);
+  } catch (e) { console.error(e); }
+}
+
+async function startScan() {
+  const btn = document.getElementById("scanBtn");
+  btn.disabled = true;
+  document.getElementById("progressWrap").classList.add("visible");
+  try {
+    await api("/api/scan", "POST");
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(pollScanStatus, 450);
+  } catch (e) {
+    btn.disabled = false;
+    showToast("Tarama başlatılamadı: " + e.message);
+  }
+}
+
+async function pollScanStatus() {
+  try {
+    const st = await api("/api/scan/status");
+    document.getElementById("progressText").textContent = st.phase || "Taranıyor...";
+    document.getElementById("progressFill").style.width = `${st.percent || 0}%`;
+    document.getElementById("progressPct").textContent = `${st.percent || 0}%`;
+
+    if (!st.running) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      document.getElementById("scanBtn").disabled = false;
+      setTimeout(() => {
+        document.getElementById("progressWrap").classList.remove("visible");
+      }, 900);
+
+      if (st.error) {
+        showToast("Tarama hatası: " + st.error);
+        return;
+      }
+      if (st.results) {
+        scanResults = st.results;
+        selectedPaths.clear();
+        for (const c of scanResults.caches) {
+          if (c.checked) selectedPaths.add(c.path);
+        }
+        for (const g of scanResults.duplicates) {
+          for (const f of g.files) {
+            if (f.checked) selectedPaths.add(f.path);
+          }
+        }
+        renderDisk(scanResults.disk);
+        updateBadges();
+        renderTab();
+        updateSelectionSummary();
+        showToast("Tarama tamamlandı");
+      }
+    }
+  } catch (e) { console.error(e); }
+}
+
+function updateBadges() {
+  if (!scanResults) return;
+  const cacheBytes = scanResults.caches.reduce((a, b) => a + b.size_bytes, 0);
+  document.getElementById("badge-caches").textContent =
+    `${scanResults.caches.length} (${fmtBytes(cacheBytes)})`;
+
+  const dupWasted = scanResults.duplicates.reduce((a, b) => a + b.wasted_bytes, 0);
+  document.getElementById("badge-duplicates").textContent =
+    `${scanResults.duplicates.length} grup (${fmtBytes(dupWasted)})`;
+
+  const vidBytes = scanResults.videos.reduce((a, b) => a + b.size_bytes, 0);
+  document.getElementById("badge-videos").textContent =
+    `${scanResults.videos.length} (${fmtBytes(vidBytes)})`;
+
+  const lfBytes = scanResults.large_files.reduce((a, b) => a + b.size_bytes, 0);
+  document.getElementById("badge-large_files").textContent =
+    `${scanResults.large_files.length} (${fmtBytes(lfBytes)})`;
+
+  const dm = scanResults.downloads_media || {};
+  document.getElementById("badge-downloads").textContent =
+    `${dm.total_count || 0} (${fmtBytes(dm.total_bytes || 0)})`;
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  searchQuery = "";
+  document.querySelectorAll(".tab").forEach(el => {
+    el.classList.toggle("active", el.dataset.tab === tab);
+  });
+  renderTab();
+}
+
+function getAllPathSizeMap() {
+  const m = new Map();
+  if (!scanResults) return m;
+  for (const c of scanResults.caches) m.set(c.path, c.size_bytes);
+  for (const g of scanResults.duplicates) {
+    for (const f of g.files) m.set(f.path, g.size_bytes);
+  }
+  for (const v of scanResults.videos) m.set(v.path, v.size_bytes);
+  for (const lf of scanResults.large_files) m.set(lf.path, lf.size_bytes);
+  return m;
+}
+
+function updateSelectionSummary() {
+  const map = getAllPathSizeMap();
+  let total = 0;
+  let count = 0;
+  for (const p of selectedPaths) {
+    if (map.has(p)) {
+      total += map.get(p);
+      count++;
+    }
+  }
+  document.getElementById("selectionSummary").innerHTML =
+    `Seçili: <strong>${count} öğe</strong> (${fmtBytes(total)})`;
+  document.getElementById("trashBtn").disabled = count === 0;
+  document.getElementById("permBtn").disabled = count === 0;
+}
+
+function togglePath(path, checked) {
+  if (checked) selectedPaths.add(path);
+  else selectedPaths.delete(path);
+  updateSelectionSummary();
+  if (currentTab === "duplicates") renderTab();
+}
+
+function clearAllSelections() {
+  selectedPaths.clear();
+  renderTab();
+  updateSelectionSummary();
+}
+
+function selectSafeCaches() {
+  if (!scanResults) return;
+  for (const c of scanResults.caches) {
+    if (c.category === "guvenli") selectedPaths.add(c.path);
+  }
+  renderTab();
+  updateSelectionSummary();
+}
+
+function selectRecommendedDups() {
+  if (!scanResults) return;
+  for (const g of scanResults.duplicates) {
+    for (const f of g.files) {
+      if (f.keep_recommended) selectedPaths.delete(f.path);
+      else selectedPaths.add(f.path);
+    }
+  }
+  renderTab();
+  updateSelectionSummary();
+}
+
+function selectFilteredList(paths, checked) {
+  for (const p of paths) {
+    if (checked) selectedPaths.add(p);
+    else selectedPaths.delete(p);
+  }
+  renderTab();
+  updateSelectionSummary();
+}
+
+async function revealInFinder(path) {
+  try {
+    await api("/api/reveal", "POST", { path });
+  } catch (e) {
+    showToast("Finder açılamadı: " + e.message);
+  }
+}
+
+async function gatherDownloads() {
+  try {
+    const res = await api("/api/gather-downloads", "POST");
+    if (scanResults) {
+      scanResults.downloads_media = res.downloads_media;
+      renderDisk(res.disk);
+      updateBadges();
+      renderTab();
+    }
+    showToast(res.moved_count > 0
+      ? `${res.moved_count} dosya Drive_Yuklenecek_Medya klasörüne taşındı`
+      : "Taşınacak yeni medya bulunamadı");
+  } catch (e) {
+    showToast("Taşıma hatası: " + e.message);
+  }
+}
+
+async function deleteSelected(mode) {
+  const paths = Array.from(selectedPaths);
+  if (!paths.length) return;
+  const map = getAllPathSizeMap();
+  const totalBytes = paths.reduce((a, p) => a + (map.get(p) || 0), 0);
+
+  if (mode === "permanent") {
+    const ok = confirm(
+      `${paths.length} öğeyi (${fmtBytes(totalBytes)}) KALICI olarak silmek istediğinize emin misiniz?\n\nBu işlem geri alınamaz.`
+    );
+    if (!ok) return;
+  }
+
+  document.getElementById("trashBtn").disabled = true;
+  document.getElementById("permBtn").disabled = true;
+
+  try {
+    const res = await api("/api/delete", "POST", { paths, mode });
+    for (const p of paths) selectedPaths.delete(p);
+    // Prune local state immediately
+    const delSet = new Set(paths);
+    if (scanResults) {
+      scanResults.caches = scanResults.caches.filter(c => !delSet.has(c.path));
+      scanResults.videos = scanResults.videos.filter(v => !delSet.has(v.path));
+      scanResults.large_files = scanResults.large_files.filter(l => !delSet.has(l.path));
+      scanResults.duplicates = scanResults.duplicates
+        .map(g => ({ ...g, files: g.files.filter(f => !delSet.has(f.path)) }))
+        .filter(g => g.files.length >= 2)
+        .map(g => ({ ...g, wasted_bytes: g.size_bytes * (g.files.length - 1) }));
+      scanResults.disk = res.disk;
+    }
+    renderDisk(res.disk);
+    updateBadges();
+    renderTab();
+    updateSelectionSummary();
+    const verb = mode === "trash" ? "Çöp Sepetine taşındı" : "kalıcı silindi";
+    showToast(`${res.deleted_count} öğe ${verb} (${fmtBytes(res.freed_bytes)} açıldı)`);
+    if (res.errors && res.errors.length) {
+      alert("Bazı dosyalar silinemedi:\n" + res.errors.map(e => `${e.path}: ${e.error}`).join("\n"));
+    }
+  } catch (e) {
+    showToast("Silme hatası: " + e.message);
+    updateSelectionSummary();
+  }
+}
+
+async function loadRam() {
+  const main = document.getElementById("mainContent");
+  main.innerHTML = `<div class="empty-state"><h3>Bellek ölçülüyor...</h3></div>`;
+  let html;
+  try {
+    const r = await api("/api/ram");
+    document.getElementById("badge-ram").textContent = fmtBytes(r.total);
+    html = `
+      <div class="toolbar"><div class="toolbar-left">
+        <button class="btn btn-secondary btn-sm" onclick="loadRam()">Yenile</button>
+        <span class="row-path">Değerlere sıkıştırılmış ve diske taşınmış bellek de girer; toplamları RAM'i aşabilir.</span>
+      </div></div>
+      <div class="card"><div class="card-header"><span>RAM'i en çok harcayanlar</span><span>Toplam RAM: ${fmtBytes(r.total)}</span></div>`;
+    for (const a of r.apps) {
+      const pct = a.bytes / r.apps[0].bytes * 100;
+      html += `
+        <div class="row">
+          <div class="row-info">
+            <div class="row-title">${escapeHtml(a.name)}</div>
+            <div class="row-path">${a.count} süreç</div>
+            <div class="disk-bar"><div class="disk-bar-fill" style="width:${Math.min(100, pct)}%"></div></div>
+          </div>
+          <div class="size-tag">${fmtBytes(a.bytes)}</div>
+        </div>`;
+    }
+    html += `</div>`;
+  } catch (e) {
+    html = `<div class="empty-state"><h3>Bellek okunamadı</h3><p>${escapeHtml(e.message)}</p></div>`;
+  }
+  if (currentTab === "ram") main.innerHTML = html;
+}
+
+function renderTab() {
+  const main = document.getElementById("mainContent");
+  if (currentTab === "ram") { loadRam(); return; }
+  if (!scanResults) {
+    main.innerHTML = `<div class="empty-state"><h3>Taramayı başlatmaya hazır</h3><p>Sonuçları görmek için <b>Taramayı Başlat</b> düğmesine tıklayın.</p></div>`;
+    return;
+  }
+
+  const q = searchQuery.trim().toLowerCase();
+
+  if (currentTab === "caches") {
+    const list = scanResults.caches.filter(c =>
+      !q || c.name.toLowerCase().includes(q) || c.path.toLowerCase().includes(q)
+    );
+    const groups = new Map();
+    for (const item of list) {
+      if (!groups.has(item.group)) groups.set(item.group, []);
+      groups.get(item.group).push(item);
+    }
+    let html = `
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <input class="search-input" placeholder="Önbellek ara..." value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; renderTab();" />
+          <button class="btn btn-secondary btn-sm" onclick="selectSafeCaches()">Güvenlileri Seç</button>
+          <button class="btn btn-secondary btn-sm" onclick="selectFilteredList(${JSON.stringify(list.map(x=>x.path)).replace(/"/g,'&quot;')}, false)">Tümünü Bırak</button>
+        </div>
+      </div>`;
+    if (!list.length) {
+      html += `<div class="empty-state"><h3>Önbellek bulunamadı</h3><p>Tüm önbellekler temiz görünüyor.</p></div>`;
+    } else {
+      for (const [grp, items] of groups.entries()) {
+        const gBytes = items.reduce((a, b) => a + b.size_bytes, 0);
+        html += `<div class="card"><div class="card-header"><span>${escapeHtml(grp)} (${items.length})</span><span>${fmtBytes(gBytes)}</span></div>`;
+        for (const it of items) {
+          const chk = selectedPaths.has(it.path) ? "checked" : "";
+          const badge = it.category === "gelistirici"
+            ? `<span class="tag tag-dev">Geliştirici / VM</span>`
+            : `<span class="tag tag-keep">Güvenli</span>`;
+          html += `
+            <div class="row">
+              <input type="checkbox" ${chk} onchange="togglePath(${JSON.stringify(it.path).replace(/"/g,'&quot;')}, this.checked)" />
+              <div class="row-info">
+                <div class="row-title">${escapeHtml(it.name)} ${badge}</div>
+                <div class="row-path">${escapeHtml(it.path)}</div>
+              </div>
+              <div class="size-tag">${fmtBytes(it.size_bytes)}</div>
+              <button class="btn btn-secondary btn-sm" onclick="revealInFinder(${JSON.stringify(it.path).replace(/"/g,'&quot;')})">Finder</button>
+            </div>`;
+        }
+        html += `</div>`;
+      }
+    }
+    main.innerHTML = html;
+    return;
+  }
+
+  if (currentTab === "duplicates") {
+    const groups = scanResults.duplicates.filter(g =>
+      !q || g.files.some(f => f.path.toLowerCase().includes(q))
+    );
+    let html = `
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <input class="search-input" placeholder="Dosya veya klasör ara..." value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; renderTab();" />
+          <button class="btn btn-secondary btn-sm" onclick="selectRecommendedDups()">Önerilen Kopyaları Seç (1'er Kopya Kalsın)</button>
+        </div>
+      </div>`;
+    if (!groups.length) {
+      html += `<div class="empty-state"><h3>Tekrar eden dosya bulunamadı</h3><p>MD5 eşleşmeli kopya dosya yok.</p></div>`;
+    } else {
+      for (const g of groups.slice(0, 120)) {
+        const allChecked = g.files.every(f => selectedPaths.has(f.path));
+        const warnTag = allChecked
+          ? `<span class="tag tag-danger">Uyarı: Tüm kopyalar seçili!</span>`
+          : `<span>İsraf: ${fmtBytes(g.wasted_bytes)} (Adet: ${fmtBytes(g.size_bytes)})</span>`;
+        html += `<div class="card"><div class="card-header"><span>MD5: ${g.md5} (${g.files.length} kopya)</span>${warnTag}</div>`;
+        for (const f of g.files) {
+          const chk = selectedPaths.has(f.path) ? "checked" : "";
+          const badge = f.keep_recommended ? `<span class="tag tag-keep">Korunması Önerilen</span>` : "";
+          html += `
+            <div class="row">
+              <input type="checkbox" ${chk} onchange="togglePath(${JSON.stringify(f.path).replace(/"/g,'&quot;')}, this.checked)" />
+              <div class="row-info">
+                <div class="row-title">${escapeHtml(f.name)} ${badge}</div>
+                <div class="row-path">${escapeHtml(f.path)}</div>
+              </div>
+              <div class="size-tag">${fmtBytes(g.size_bytes)}</div>
+              <button class="btn btn-secondary btn-sm" onclick="revealInFinder(${JSON.stringify(f.path).replace(/"/g,'&quot;')})">Finder</button>
+            </div>`;
+        }
+        html += `</div>`;
+      }
+      if (groups.length > 120) {
+        html += `<p style="text-align:center;color:var(--muted);font-size:12px;">En büyük ilk 120 grup gösteriliyor (toplam ${groups.length} grup).</p>`;
+      }
+    }
+    main.innerHTML = html;
+    return;
+  }
+
+  if (currentTab === "videos") {
+    const minBytes = videoMinMB * 1024 * 1024;
+    const list = scanResults.videos.filter(v =>
+      v.size_bytes >= minBytes && (!q || v.path.toLowerCase().includes(q))
+    );
+    const pathsJson = JSON.stringify(list.map(x => x.path)).replace(/"/g, "&quot;");
+    let html = `
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <input class="search-input" placeholder="Video ara..." value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; renderTab();" />
+          <button class="pill ${videoMinMB===10?'active':''}" onclick="videoMinMB=10; renderTab();">10 MB+</button>
+          <button class="pill ${videoMinMB===50?'active':''}" onclick="videoMinMB=50; renderTab();">50 MB+</button>
+          <button class="pill ${videoMinMB===100?'active':''}" onclick="videoMinMB=100; renderTab();">100 MB+</button>
+        </div>
+        <div class="toolbar-right">
+          <button class="btn btn-secondary btn-sm" onclick="selectFilteredList(${pathsJson}, true)">Listelenenleri Seç</button>
+          <button class="btn btn-secondary btn-sm" onclick="selectFilteredList(${pathsJson}, false)">Seçimi Bırak</button>
+        </div>
+      </div>`;
+    if (!list.length) {
+      html += `<div class="empty-state"><h3>Video bulunamadı</h3><p>Seçili eşik değerinde video yok.</p></div>`;
+    } else {
+      html += `<div class="card">`;
+      for (const v of list) {
+        const chk = selectedPaths.has(v.path) ? "checked" : "";
+        html += `
+          <div class="row">
+            <input type="checkbox" ${chk} onchange="togglePath(${JSON.stringify(v.path).replace(/"/g,'&quot;')}, this.checked)" />
+            <div class="row-info">
+              <div class="row-title">${escapeHtml(v.name)}</div>
+              <div class="row-path">${escapeHtml(v.path)}</div>
+            </div>
+            <div class="size-tag">${fmtBytes(v.size_bytes)}</div>
+            <button class="btn btn-secondary btn-sm" onclick="revealInFinder(${JSON.stringify(v.path).replace(/"/g,'&quot;')})">Finder</button>
+          </div>`;
+      }
+      html += `</div>`;
+    }
+    main.innerHTML = html;
+    return;
+  }
+
+  if (currentTab === "large_files") {
+    const extSets = {
+      all: null,
+      archive: new Set([".zip", ".gz", ".tar", ".tgz", ".rar", ".7z"]),
+      installer: new Set([".dmg", ".pkg", ".iso"]),
+      pdf: new Set([".pdf"]),
+    };
+    const list = scanResults.large_files.filter(f => {
+      if (q && !f.path.toLowerCase().includes(q)) return false;
+      if (largeExtFilter === "all") return true;
+      if (largeExtFilter === "other") {
+        return !extSets.archive.has(f.ext) && !extSets.installer.has(f.ext) && !extSets.pdf.has(f.ext);
+      }
+      return extSets[largeExtFilter].has(f.ext);
+    });
+    const pathsJson = JSON.stringify(list.map(x => x.path)).replace(/"/g, "&quot;");
+    let html = `
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <input class="search-input" placeholder="Büyük dosya ara..." value="${escapeHtml(searchQuery)}" oninput="searchQuery=this.value; renderTab();" />
+          <button class="pill ${largeExtFilter==='all'?'active':''}" onclick="largeExtFilter='all'; renderTab();">Tümü</button>
+          <button class="pill ${largeExtFilter==='archive'?'active':''}" onclick="largeExtFilter='archive'; renderTab();">.zip / .gz</button>
+          <button class="pill ${largeExtFilter==='installer'?'active':''}" onclick="largeExtFilter='installer'; renderTab();">.dmg / .pkg</button>
+          <button class="pill ${largeExtFilter==='pdf'?'active':''}" onclick="largeExtFilter='pdf'; renderTab();">.pdf</button>
+          <button class="pill ${largeExtFilter==='other'?'active':''}" onclick="largeExtFilter='other'; renderTab();">Diğer</button>
+        </div>
+        <div class="toolbar-right">
+          <button class="btn btn-secondary btn-sm" onclick="selectFilteredList(${pathsJson}, true)">Listelenenleri Seç</button>
+          <button class="btn btn-secondary btn-sm" onclick="selectFilteredList(${pathsJson}, false)">Seçimi Bırak</button>
+        </div>
+      </div>`;
+    if (!list.length) {
+      html += `<div class="empty-state"><h3>Dosya bulunamadı</h3><p>50 MB üzeri eşleşen dosya yok.</p></div>`;
+    } else {
+      html += `<div class="card">`;
+      for (const f of list) {
+        const chk = selectedPaths.has(f.path) ? "checked" : "";
+        html += `
+          <div class="row">
+            <input type="checkbox" ${chk} onchange="togglePath(${JSON.stringify(f.path).replace(/"/g,'&quot;')}, this.checked)" />
+            <div class="row-info">
+              <div class="row-title">${escapeHtml(f.name)}</div>
+              <div class="row-path">${escapeHtml(f.path)}</div>
+            </div>
+            <div class="size-tag">${fmtBytes(f.size_bytes)}</div>
+            <button class="btn btn-secondary btn-sm" onclick="revealInFinder(${JSON.stringify(f.path).replace(/"/g,'&quot;')})">Finder</button>
+          </div>`;
+      }
+      html += `</div>`;
+    }
+    main.innerHTML = html;
+    return;
+  }
+
+  if (currentTab === "downloads") {
+    const dm = scanResults.downloads_media || {};
+    let html = `
+      <div class="drive-grid">
+        <div class="stat-card">
+          <div class="stat-label">Downloads'ta Taşınmayı Bekleyen Görseller</div>
+          <div class="stat-val">${dm.image_count || 0} dosya</div>
+          <div class="stat-sub">${fmtBytes(dm.image_bytes || 0)}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Downloads'ta Taşınmayı Bekleyen Videolar</div>
+          <div class="stat-val">${dm.video_count || 0} dosya</div>
+          <div class="stat-sub">${fmtBytes(dm.video_bytes || 0)}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Mevcut Drive_Yuklenecek_Medya Klasörü</div>
+          <div class="stat-val">${fmtBytes((dm.dest_images_bytes || 0) + (dm.dest_videos_bytes || 0))}</div>
+          <div class="stat-sub">Görseller: ${fmtBytes(dm.dest_images_bytes || 0)} • Videolar: ${fmtBytes(dm.dest_videos_bytes || 0)}</div>
+        </div>
+      </div>
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <button class="btn btn-primary" ${dm.total_count ? "" : "disabled"} onclick="gatherDownloads()">Drive Klasöründe Topla (${dm.total_count || 0} dosya)</button>
+          ${dm.dest_exists ? `<button class="btn btn-secondary" onclick="revealInFinder(${JSON.stringify(dm.dest_root).replace(/"/g,'&quot;')})">Klasörü Finder'da Aç</button>` : ""}
+        </div>
+      </div>`;
+    if (dm.sample_files && dm.sample_files.length) {
+      html += `<div class="card"><div class="card-header"><span>Taşınacak En Büyük Dosyalar (Önizleme)</span><span>${fmtBytes(dm.total_bytes || 0)}</span></div>`;
+      for (const s of dm.sample_files) {
+        html += `
+          <div class="row">
+            <div class="row-info">
+              <div class="row-title">${escapeHtml(s.name)}</div>
+              <div class="row-path">${escapeHtml(s.src)}</div>
+            </div>
+            <div class="size-tag">${fmtBytes(s.size_bytes)}</div>
+            <button class="btn btn-secondary btn-sm" onclick="revealInFinder(${JSON.stringify(s.src).replace(/"/g,'&quot;')})">Finder</button>
+          </div>`;
+      }
+      html += `</div>`;
+    } else {
+      html += `<div class="empty-state"><h3>Downloads temiz</h3><p>Taşınmayı bekleyen dağınık görsel veya video yok.</p></div>`;
+    }
+    main.innerHTML = html;
+  }
+}
+
+refreshDisk();
+</script>
+</body>
+</html>
